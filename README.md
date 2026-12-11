@@ -127,4 +127,137 @@ De Compose-configuratie bouwt de applicatie lokaal vanuit de Dockerfile.
 - `.gitignore`: sluit onder andere `.env` uit van Git.
 - `.env.example`: toont welke lokale instellingen nodig zijn.
 - `app.py`, `requirements.txt` en `templates/`: broncode en afhankelijkheden.
-- `k8s/`: manifests van het afzonderlijke labo van lesweek 4; niet nodig om deze Compose-opstelling te starten.
+- `k8s/`: Kubernetes-manifests voor de applicatie en database.
+
+## Kubernetes - Opdracht 2
+
+De Storingsmelder kan naast Docker Compose ook uitgevoerd
+worden op een Kubernetes-cluster.
+
+### Vereisten
+
+- Docker Desktop met Kubernetes ingeschakeld.
+- kubectl.
+- Een vrije lokale poort 8000.
+
+### Kubernetes-manifests
+
+De map k8s bevat vier manifests:
+
+- deployment.yaml: Storingsmelder Deployment met twee replica's.
+- service.yaml: ClusterIP Service voor de Storingsmelder.
+- db-deployment.yaml: PostgreSQL 18 Deployment met één replica.
+- db-service.yaml: ClusterIP Service voor PostgreSQL.
+
+De applicatie gebruikt het publieke containerimage:
+
+ghcr.io/jornevw/storingsmelder:1.0
+
+De applicatie bereikt de database via de interne
+DNS-naam db op poort 5432.
+
+### Cluster controleren
+
+```powershell
+kubectl config current-context
+kubectl get nodes
+```
+
+De context moet docker-desktop zijn en de node moet
+de status Ready hebben.
+
+### Applicatie installeren
+
+Maak een afzonderlijke namespace aan:
+
+```powershell
+kubectl create namespace proef
+```
+
+Pas de vier Kubernetes-manifests toe:
+
+```powershell
+kubectl apply -f k8s/ -n proef
+```
+
+Controleer de Deployments en Services:
+
+```powershell
+kubectl get pods -n proef
+kubectl get deployments -n proef
+kubectl get services -n proef
+```
+
+Wacht totdat de Deployments klaar zijn:
+
+```powershell
+kubectl rollout status deployment/db -n proef
+kubectl rollout status deployment/storingsmelder -n proef
+```
+
+### Applicatie openen
+
+Zorg dat poort 8000 niet door Docker Compose of een
+andere port-forward gebruikt wordt.
+
+Start de port-forward:
+
+```powershell
+kubectl port-forward service/storingsmelder 8000:80 -n proef
+```
+
+Laat dit PowerShell-venster openstaan.
+
+Open de applicatie via http://localhost:8000.
+
+Controleer in een tweede PowerShell-venster het
+health-endpoint:
+
+```powershell
+curl.exe http://localhost:8000/health
+```
+
+Verwachte output:
+
+```json
+{"opslag":"PostgreSQL","status":"ok"}
+```
+
+### Netwerkcommunicatie
+
+De Storingsmelder Service luistert op poort 80 en
+stuurt verkeer door naar containerpoort 8000.
+
+De PostgreSQL Service luistert op poort 5432.
+
+Beide Services gebruiken het type ClusterIP.
+
+De applicatie communiceert met PostgreSQL via de
+servicenaam db. Hierdoor hoeft het IP-adres van de
+database niet vastgelegd te worden.
+
+### Beperkingen van opdracht 2
+
+Het databasewachtwoord staat voorlopig rechtstreeks
+in de Kubernetes-manifests, zoals toegestaan in
+opdracht 2.
+
+De Kubernetes-database gebruikt nog geen persistente
+opslag. Bij het vervangen van de database-Pod kunnen
+de opgeslagen gegevens verloren gaan.
+
+Secrets, ConfigMaps en persistente opslag worden
+toegevoegd in opdracht 3.
+
+### Testomgeving opruimen
+
+Stop de port-forward met Ctrl+C.
+
+Verwijder de testnamespace:
+
+```powershell
+kubectl delete namespace proef
+```
+
+Hierdoor worden de applicatie, database en bijbehorende
+Services binnen deze namespace verwijderd.
