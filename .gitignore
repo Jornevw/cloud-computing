@@ -14,3 +14,9 @@ data/
 .DS_Store
 
 .env
+
+# Kubernetes Secrets
+k8s/secret.yaml
+
+# Lokale archiefbestanden
+archief/

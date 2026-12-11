@@ -17,7 +17,14 @@ spec:
           image: ghcr.io/jornevw/storingsmelder:1.0
           ports:
             - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: app-config
           env:
-            # TODO: wachtwoord volgende week naar Kubernetes Secret verplaatsen
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: POSTGRES_PASSWORD
             - name: DATABASE_URL
-              value: "postgresql://storingsmelder:labo3geheim@db:5432/storingen"
+              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)"
